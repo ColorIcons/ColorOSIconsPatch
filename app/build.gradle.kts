@@ -15,9 +15,9 @@ android {
     }
 
     val appVersion = providers.gradleProperty("release.version")
-        .map { it.removePrefix("v").substringBefore('-') }
+        .map { it.removePrefix("v") }
         .getOrElse("1.1.0")
-    val versionParts = appVersion.split('.').map { it.toIntOrNull() }
+    val versionParts = appVersion.substringBefore('-').split('.').map { it.toIntOrNull() }
     require(versionParts.size == 3 && versionParts.all { it != null && it >= 0 }) {
         "release.version must use major.minor.patch, got: $appVersion"
     }

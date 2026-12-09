@@ -218,6 +218,8 @@ private fun SettingsRoot(modifier: Modifier, padding: PaddingValues, open: (Sett
             }
         ))
 
+        ModuleManagement()
+
         SegmentedColumn(
             content = listOf(
             {
@@ -759,7 +761,7 @@ private data class UpdateCheckResult(val message: String, val apkUrl: String? = 
 
 private fun checkForUpdate(context: android.content.Context): UpdateCheckResult = runCatching {
     val connection =
-        URL("https://api.github.com/repos/ColorIcons/ColorOSIconsPatch/releases/latest")
+        URL("https://api.github.com/repos/ColorIcons/ColorOSIconsPatch/releases?per_page=20")
             .openConnection() as HttpURLConnection
     connection.connectTimeout = 8_000
     connection.readTimeout = 8_000
@@ -768,15 +770,22 @@ private fun checkForUpdate(context: android.content.Context): UpdateCheckResult 
             404 -> UpdateCheckResult(context.getString(R.string.no_release))
             200 -> {
                 val body = connection.inputStream.bufferedReader().use { it.readText() }
-                val tag = org.json.JSONObject(body).optString("tag_name").removePrefix("v")
-                val assets = org.json.JSONObject(body).optJSONArray("assets")
-                val apkUrl = (0 until (assets?.length() ?: 0)).asSequence()
-                    .map { assets!!.getJSONObject(it) }
-                    .firstOrNull { it.optString("name").endsWith(".apk") }
-                    ?.optString("browser_download_url")
-                    ?.takeIf { it.isNotBlank() }
-                if (compareVersions(tag, currentVersion(context)) > 0 && apkUrl != null) {
-                    UpdateCheckResult(context.getString(R.string.release_available), apkUrl)
+                val releases = org.json.JSONArray(body)
+                val latest = (0 until releases.length()).asSequence()
+                    .map { releases.getJSONObject(it) }
+                    .mapNotNull { release ->
+                        val tag = release.optString("tag_name").removePrefix("v")
+                        val assets = release.optJSONArray("assets")
+                        val apkUrl = (0 until (assets?.length() ?: 0)).asSequence()
+                            .map { assets!!.getJSONObject(it) }
+                            .firstOrNull { it.optString("name").endsWith(".apk") }
+                            ?.optString("browser_download_url")
+                            ?.takeIf { it.startsWith("https://github.com/ColorIcons/ColorOSIconsPatch/releases/download/") }
+                        if (compareVersions(tag, currentVersion(context)) > 0 && apkUrl != null) tag to apkUrl else null
+                    }
+                    .firstOrNull()
+                if (latest != null) {
+                    UpdateCheckResult(context.getString(R.string.release_available), latest.second)
                 } else {
                     UpdateCheckResult(context.getString(R.string.update_up_to_date))
                 }

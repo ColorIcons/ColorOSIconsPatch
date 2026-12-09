@@ -1,0 +1,13 @@
+<resources>
+    <string name="module_management">Root 模組管理</string>
+    <string name="module_versions">已安裝：%1$s · 內建：%2$s</string>
+    <string name="module_check_update">檢查模組更新</string>
+    <string name="module_available">安裝模組 %1$s</string>
+    <string name="module_install_bundled">安裝 / 重新安裝內建模組（離線）</string>
+    <string name="module_install_confirm">透過 Root 管理器安裝模組？安裝後需重新啟動才能套用指令碼，現有圖示資源將會保留。APatch 需要手動匯入 ZIP。</string>
+    <string name="module_restart_summary">模組已安裝，待重新啟動裝置後生效。</string>
+    <string name="module_removing">模組正在等待解除安裝，請先重新啟動裝置。</string>
+    <string name="module_legacy">偵測到舊模組，請重新安裝以遷移至獨立模組版本。</string>
+    <string name="module_not_installed">尚未安裝 Root 模組。</string>
+    <string name="apatch_module_manual_only">APatch 模組更新需手動匯入 ZIP；請使用內建重新安裝，或下載模組發佈包後於 APatch Manager 匯入。</string>
+</resources>

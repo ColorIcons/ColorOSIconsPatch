@@ -1,0 +1,13 @@
+<resources>
+    <string name="module_management">Root 模块管理</string>
+    <string name="module_versions">已安装：%1$s · 内置：%2$s</string>
+    <string name="module_check_update">检查模块更新</string>
+    <string name="module_available">安装模块 %1$s</string>
+    <string name="module_install_bundled">安装 / 重新安装内置模块（离线）</string>
+    <string name="module_install_confirm">通过 Root 管理器安装模块？安装后需重启才能应用脚本，已有图标资源会保留。APatch 需要手动导入 ZIP。</string>
+    <string name="module_restart_summary">模块已安装，待重启设备后生效。</string>
+    <string name="module_removing">模块正在等待卸载，请先重启设备。</string>
+    <string name="module_legacy">检测到旧模块，请重新安装以迁移到独立模块版本。</string>
+    <string name="module_not_installed">尚未安装 Root 模块。</string>
+    <string name="apatch_module_manual_only">APatch 模块更新需手动导入 ZIP；请使用内置重装，或下载模块发布包后在 APatch Manager 导入。</string>
+</resources>
