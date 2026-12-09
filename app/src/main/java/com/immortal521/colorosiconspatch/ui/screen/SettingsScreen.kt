@@ -215,10 +215,11 @@ private fun SettingsRoot(modifier: Modifier, padding: PaddingValues, open: (Sett
                         }
                     }
                 }
+            },
+            {
+                ModuleManagement()
             }
         ))
-
-        ModuleManagement()
 
         SegmentedColumn(
             content = listOf(

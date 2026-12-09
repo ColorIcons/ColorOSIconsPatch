@@ -462,6 +462,7 @@ private fun installRootFile(context: Context, source: File, target: String) {
             "[ ! -L ${shellQuote(ICON_STORAGE_ROOT)} ] && " +
             "mkdir -p -- ${shellQuote(parent)} && " +
             "[ ! -L ${shellQuote(parent)} ] && [ ! -L ${shellQuote(target)} ] && " +
+            "chmod 0755 -- ${shellQuote(ICON_STORAGE_ROOT)} ${shellQuote(parent)} && " +
             "rm -f -- $staged && " +
             "cp -- ${shellQuote(source.absolutePath)} $staged && " +
             "chmod 0644 -- $staged && " +
@@ -560,7 +561,8 @@ private fun rootFileCommand(operation: String, path: String): String {
             "[ ! -L /data ] && [ ! -L /data/adb ] && " +
             "[ ! -L /data/adb/ColorOSIconsPatch ] && " +
             "[ ! -L ${shellQuote(ICON_STORAGE_ROOT)} ] && " +
-            "[ ! -L ${shellQuote(parent)} ] && [ ! -L ${shellQuote(path)} ] && $operation"
+            "[ ! -L ${shellQuote(parent)} ] && [ ! -L ${shellQuote(path)} ] && " +
+            "chmod 0755 -- ${shellQuote(ICON_STORAGE_ROOT)} ${shellQuote(parent)} && $operation"
 }
 
 private fun java.io.InputStream.readBounded(maxBytes: Int): ByteArray {

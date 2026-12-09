@@ -11,9 +11,11 @@ MODULE_ICONS="$MODPATH/uxicons"
 
 mkdir -p "$PERSIST_ICONS" || abort "Create persistent icon directory failed"
 rm -rf "$MODULE_ICONS"
-ln -s "$PERSIST_ICONS" "$MODULE_ICONS" || abort "Link module icon directory failed"
 
 set_perm_recursive "$MODPATH" 0 0 0755 0644
+# Installer chmod follows symlinks, so create this link after recursive permissions.
+ln -s "$PERSIST_ICONS" "$MODULE_ICONS" || abort "Link module icon directory failed"
+chmod 0755 "$PERSIST_DIR" "$PERSIST_ICONS" || abort "Fix persistent icon directory permissions failed"
 for script in action.sh post-fs-data.sh post-mount.sh mount-icons.sh service.sh boot-completed.sh uninstall.sh; do
   set_perm "$MODPATH/$script" 0 0 0755
 done
