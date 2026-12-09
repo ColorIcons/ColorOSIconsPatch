@@ -2,6 +2,8 @@
 # Keep the source directory stable so file additions and atomic replacements stay visible.
 SOURCE=/data/adb/ColorOSIconsPatch/uxicons
 [ -d "$SOURCE" ] || exit 1
+[ ! -L "$SOURCE" ] || exit 1
+chmod 0755 "$SOURCE" || exit 1
 android_ver=$(getprop ro.build.version.release | cut -d. -f1)
 case "$android_ver" in
   ''|*[!0-9]*) echo "ColorOSIconsPatch: invalid Android release: $android_ver" >&2; exit 1 ;;

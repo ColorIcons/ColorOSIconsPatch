@@ -3,11 +3,16 @@ package com.immortal521.colorosiconspatch.ui.screen
 import android.content.Intent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,7 +36,7 @@ import com.immortal521.colorosiconspatch.data.checkModuleRelease
 import com.immortal521.colorosiconspatch.data.downloadAndInstallModule
 import com.immortal521.colorosiconspatch.data.inspectInstalledModule
 import com.immortal521.colorosiconspatch.data.prepareAndInstallModule
-import com.immortal521.colorosiconspatch.ui.component.material.SegmentedColumn
+import com.immortal521.colorosiconspatch.ui.component.material.LocalListItemShapes
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
 
@@ -84,36 +89,47 @@ internal fun ModuleManagement() {
 
     LaunchedEffect(Unit) { refresh(false) }
 
-    SegmentedColumn(content = listOf({
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(stringResource(R.string.module_management), style = MaterialTheme.typography.titleMedium)
-            Text(stringResource(R.string.module_versions, installed?.active?.name ?: "—", bundled.name))
-            val state = installed
-            when {
-                state?.rebootRequired == true -> Text(stringResource(R.string.module_restart_summary))
-                state?.removing == true -> Text(stringResource(R.string.module_removing))
-                state?.disabled == true -> Text(stringResource(R.string.module_not_enabled))
-                state?.active?.api == null && state?.active != null -> Text(stringResource(R.string.module_legacy))
-                state != null && state.active == null -> Text(stringResource(R.string.module_not_installed))
-            }
-            message?.let { Text(it) }
-            if (busy) CircularProgressIndicator()
-            if (state != null && !state.rebootRequired && !state.removing && !state.disabled) {
-                Button(onClick = { confirmRemote = false }, enabled = !busy && !state.disabled) {
-                    Text(stringResource(R.string.module_install_bundled))
+    SegmentedListItem(
+        modifier = Modifier.fillMaxWidth(),
+        onClick = { refresh(true) },
+        shapes = LocalListItemShapes.current ?: ListItemDefaults.segmentedShapes(0, 1),
+        colors = ListItemDefaults.segmentedColors(
+            containerColor = MaterialTheme.colorScheme.surfaceBright,
+            disabledContainerColor = MaterialTheme.colorScheme.surfaceBright,
+            supportingContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        ),
+        leadingContent = { Icon(Icons.Filled.SystemUpdate, null) },
+        content = { Text(stringResource(R.string.module_management)) },
+        supportingContent = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.module_versions, installed?.active?.name ?: "—", bundled.name))
+                val state = installed
+                when {
+                    state?.rebootRequired == true -> Text(stringResource(R.string.module_restart_summary))
+                    state?.removing == true -> Text(stringResource(R.string.module_removing))
+                    state?.disabled == true -> Text(stringResource(R.string.module_not_enabled))
+                    state?.active?.api == null && state?.active != null -> Text(stringResource(R.string.module_legacy))
+                    state != null && state.active == null -> Text(stringResource(R.string.module_not_installed))
                 }
-            }
-            TextButton(onClick = { refresh(true) }, enabled = !busy) {
-                Text(stringResource(R.string.module_check_update))
-            }
-            val available = release
-            if (available != null && state?.needsUpdate(available.version) == true) {
-                Button(onClick = { confirmRemote = true }, enabled = !busy && !state.disabled && !state.rebootRequired && !state.removing) {
-                    Text(stringResource(R.string.module_available, available.version.name))
+                message?.let { Text(it) }
+                if (busy) CircularProgressIndicator()
+                if (state != null && !state.rebootRequired && !state.removing && !state.disabled) {
+                    Button(onClick = { confirmRemote = false }, enabled = !busy && !state.disabled) {
+                        Text(stringResource(R.string.module_install_bundled))
+                    }
+                }
+                TextButton(onClick = { refresh(true) }, enabled = !busy) {
+                    Text(stringResource(R.string.module_check_update))
+                }
+                val available = release
+                if (available != null && state?.needsUpdate(available.version) == true) {
+                    Button(onClick = { confirmRemote = true }, enabled = !busy && !state.disabled && !state.rebootRequired && !state.removing) {
+                        Text(stringResource(R.string.module_available, available.version.name))
+                    }
                 }
             }
         }
-    }))
+    )
 
     manualImport?.let { result ->
         AlertDialog(
