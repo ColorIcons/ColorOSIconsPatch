@@ -1,0 +1,13 @@
+<resources>
+    <string name="module_management">Root module</string>
+    <string name="module_versions">Installed: %1$s · Bundled: %2$s</string>
+    <string name="module_check_update">Check for module updates</string>
+    <string name="module_available">Install module %1$s</string>
+    <string name="module_install_bundled">Install / reinstall bundled module (offline)</string>
+    <string name="module_install_confirm">Install the module through your root manager? Restart afterwards to apply the scripts. Existing icon resources are preserved. APatch requires manual ZIP import.</string>
+    <string name="module_restart_summary">Module installation is pending. Restart the device to apply it.</string>
+    <string name="module_removing">Module removal is pending. Restart first.</string>
+    <string name="module_legacy">Legacy module detected. Reinstall to migrate to independent module versions.</string>
+    <string name="module_not_installed">Root module is not installed.</string>
+    <string name="apatch_module_manual_only">APatch module updates must be manually imported from a module ZIP; use the bundled reinstall action or download a release ZIP.</string>
+</resources>

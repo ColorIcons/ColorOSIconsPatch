@@ -12,23 +12,14 @@ import com.immortal521.colorosiconspatch.data.EXTRA_LOG_MESSAGE
 import com.immortal521.colorosiconspatch.data.LogCategory
 import com.immortal521.colorosiconspatch.data.LogLevel
 import com.immortal521.colorosiconspatch.data.LogStore
-import com.immortal521.colorosiconspatch.data.UpdateDownloadCleanup
 import com.immortal521.colorosiconspatch.data.loadAppSettings
 import com.immortal521.colorosiconspatch.data.setPredictiveBackEnabled
-import com.immortal521.colorosiconspatch.data.updateInstalledModuleMetadata
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.SupervisorJob
-import kotlinx.coroutines.launch
 
 class ColorIconsPatchApplication : ModuleApplication() {
     override fun onCreate() {
         super.onCreate()
         setPredictiveBackEnabled(this, loadAppSettings(this).predictiveBack)
         LogStore.info(this, "Application started")
-        CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
-            updateInstalledModuleMetadata(this@ColorIconsPatchApplication)
-        }
         registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
