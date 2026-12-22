@@ -94,21 +94,25 @@ class MainModule : YukiHookXposedModule {
                 // path when PackageManager reports an alias/component icon change.
                 runCatching {
                     val modelClass = classLoader.loadClass("com.android.launcher3.OplusLauncherModel")
+                    val clearCaches = {
+                        clearUxIconLoaderCache(classLoader)
+                        clearLauncherIconCache(classLoader)
+                    }
+                    // This is the native ColorOS package-icon path. Hooking it directly
+                    // also covers primary-user package broadcasts, where Oplus's override
+                    // may return before LauncherModel.onPackageChanged().
+                    modelClass.getDeclaredMethod("onAppIconUpdated", Array<String>::class.java)
+                        .intercept {
+                            clearCaches()
+                            proceed()
+                        }
                     modelClass.getDeclaredMethod(
                         "onPackageChanged",
                         String::class.java,
                         android.os.UserHandle::class.java
                     ).intercept {
-                        val result = proceed()
-                        runCatching {
-                            val update = modelClass.getDeclaredMethod(
-                                "onAppIconUpdated",
-                                Array<String>::class.java
-                            )
-                            update.isAccessible = true
-                            update.invoke(instance, arrayOf(arg<String>(0)) as Any)
-                        }.onFailure { writeLog(Log.WARN, "Failed to invalidate changed app icon", it) }
-                        result
+                        clearCaches()
+                        proceed()
                     }
                 }
                 writeLog(Log.INFO, "Hooks installed for $targetPackage")
@@ -172,6 +176,7 @@ class MainModule : YukiHookXposedModule {
     private fun refreshLauncher() {
         val context = launcherRef.get() ?: return
         try {
+            clearUxIconLoaderCache(context.classLoader)
             val appStateClass = context.classLoader.loadClass("com.android.launcher3.LauncherAppState")
             val appState = appStateClass.getMethod("getInstance", Context::class.java)
                 .invoke(null, context)
@@ -189,6 +194,34 @@ class MainModule : YukiHookXposedModule {
         } catch (error: Throwable) {
             writeLog(Log.ERROR, "Failed to refresh launcher icons", error)
         }
+    }
+
+    private fun clearLauncherIconCache(classLoader: ClassLoader) {
+        runCatching {
+            val appState = classLoader.loadClass("com.android.launcher3.LauncherAppState")
+                .getMethod("getInstanceNoCreate").invoke(null) ?: return
+            val cache = appState.javaClass.getMethod("getIconCache").invoke(appState)
+            cache.javaClass.getMethod("clearIconsCacheAndDb").invoke(cache)
+            writeLog(Log.INFO, "Launcher icon cache cleared")
+        }.onFailure { writeLog(Log.WARN, "Unable to clear Launcher icon cache", it) }
+    }
+
+    private fun clearUxIconLoaderCache(classLoader: ClassLoader) {
+        runCatching {
+            // gub.n0 caches Drawable.ConstantState by absolute path and file length.
+            // LauncherAppState/IconCache reload does not clear this separate UX cache.
+            val cacheHolder = classLoader.loadClass("defpackage.bub")
+            for (fieldName in arrayOf("a", "b")) {
+                val holder = cacheHolder.getDeclaredField(fieldName).apply { isAccessible = true }.get(null)
+                for (cacheField in holder.javaClass.declaredFields) {
+                    cacheField.isAccessible = true
+                    val cache = cacheField.get(holder) ?: continue
+                    runCatching { cache.javaClass.getMethod("evictAll").invoke(cache) }
+                    if (cache is MutableMap<*, *>) (cache as MutableMap<Any?, Any?>).clear()
+                }
+            }
+            writeLog(Log.INFO, "ColorOS UX icon drawable cache cleared")
+        }.onFailure { writeLog(Log.WARN, "Unable to clear ColorOS UX icon drawable cache", it) }
     }
 
     private fun refreshWithLegacyEntryPoint(context: Context) {
