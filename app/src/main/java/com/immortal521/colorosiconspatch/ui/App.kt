@@ -47,11 +47,14 @@ import com.immortal521.colorosiconspatch.ui.screen.AppsScreen
 import com.immortal521.colorosiconspatch.ui.screen.DownloadSettingsScreen
 import com.immortal521.colorosiconspatch.ui.screen.HomeScreen
 import com.immortal521.colorosiconspatch.ui.screen.LogScreen
+import com.immortal521.colorosiconspatch.ui.screen.ModuleManagementScreen
 import com.immortal521.colorosiconspatch.ui.screen.SettingsPage
 import com.immortal521.colorosiconspatch.ui.screen.SettingsScreen
 import com.immortal521.colorosiconspatch.ui.screen.ThemeSettingsScreen
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
@@ -87,6 +90,10 @@ private sealed interface AppRoute : NavKey, Parcelable {
 
     @Serializable
     @Parcelize
+    data object ModuleManagement : AppRoute
+
+    @Serializable
+    @Parcelize
     data object Logs : AppRoute
 
     @Serializable
@@ -109,7 +116,7 @@ private fun MainContent() {
                     when (page) {
                         SettingsPage.THEME -> backStack.add(AppRoute.ThemeSettings)
                         SettingsPage.DOWNLOAD -> backStack.add(AppRoute.DownloadSettings)
-                        SettingsPage.ROOT -> Unit
+                        SettingsPage.ROOT -> backStack.add(AppRoute.ModuleManagement)
                     }
                 },
                 onOpenApp = { app -> backStack.add(AppRoute.AppDetail(app.packageName)) },
@@ -121,6 +128,9 @@ private fun MainContent() {
         }
         entry<AppRoute.DownloadSettings>(swipeDismiss = NavSwipeDirection.LeftToRight) {
             DownloadSettingsScreen(onBack = { backStack.removeLastOrNull() })
+        }
+        entry<AppRoute.ModuleManagement>(swipeDismiss = NavSwipeDirection.LeftToRight) {
+            ModuleManagementScreen(onBack = { backStack.removeLastOrNull() })
         }
         entry<AppRoute.Logs>(swipeDismiss = NavSwipeDirection.LeftToRight) {
             LogScreen(onBack = { backStack.removeLastOrNull() })
@@ -152,6 +162,7 @@ private fun MainPagerScreen(
     var syncProgress by remember { mutableStateOf<IconSyncProgress?>(null) }
     var syncError by remember { mutableStateOf<String?>(null) }
     var syncing by remember { mutableStateOf(false) }
+    var ignoredSyncPlan by remember { mutableStateOf(false) }
     var refreshingApps by remember { mutableStateOf(false) }
     val appSettings by AppSettingsState.settings.collectAsState()
     val canReadApps = remember { canReadInstalledApps(context) }
@@ -164,31 +175,40 @@ private fun MainPagerScreen(
             iconIndexError = null
             return
         }
-        val index = withContext(Dispatchers.IO) {
-            loadIconIndex(context, appSettings.indexUrl, appSettings.variants)
+        val (index, apps) = coroutineScope {
+            val indexDeferred = async(Dispatchers.IO) {
+                loadIconIndex(context, appSettings.indexUrl, appSettings.variants)
+            }
+            val appsDeferred = async(Dispatchers.IO) {
+                loadInstalledApps(context)
+            }
+            val loadedApps = appsDeferred.await()
+            installedApps = loadedApps
+            val index = indexDeferred.await()
+            index to loadedApps
         }
         iconIndexError = index.error
         iconIndex = index
         if (!index.syncAllowed) {
-            installedApps = emptyList()
             syncPlan = null
             return
         }
-        val apps = withContext(Dispatchers.IO) {
-            loadInstalledApps(context, index.adaptedPackages)
+        val adaptedApps = apps.map { app ->
+            app.copy(isAdapted = app.isAdapted || app.packageName in index.adaptedPackages)
         }
-        installedApps = apps
+        installedApps = adaptedApps
+        ignoredSyncPlan = false
         syncPlan = withContext(Dispatchers.IO) {
             buildIconSyncPlan(
-                apps.mapTo(mutableSetOf()) { it.packageName },
+                adaptedApps.mapTo(mutableSetOf()) { it.packageName },
                 index,
                 appSettings.monochromeSources,
-                apps.filter { it.hasNativeMonochrome }.mapTo(mutableSetOf()) { it.packageName }
+                adaptedApps.filter { it.hasNativeMonochrome }.mapTo(mutableSetOf()) { it.packageName }
             )
         }
     }
 
-    LaunchedEffect(canReadApps, appSettings.channel, appSettings.variants, appSettings.monochromeSources) {
+    LaunchedEffect(Unit) {
         refreshSyncPlan()
     }
 
@@ -243,16 +263,32 @@ private fun MainPagerScreen(
             when (page) {
                 0 -> HomeScreen(
                     canReadApps = canReadApps,
+                    isRefreshing = refreshingApps,
+                    onRefresh = {
+                        if (canReadApps && !refreshingApps) {
+                            pagerScope.launch {
+                                refreshingApps = true
+                                try {
+                                    refreshSyncPlan()
+                                } finally {
+                                    refreshingApps = false
+                                }
+                            }
+                        }
+                    },
                     contentPadding = mainContentPadding,
                     plan = syncPlan,
                     progress = syncProgress,
                     syncing = syncing,
                     error = syncError,
+                    appLabels = installedApps.orEmpty().associate { it.packageName to it.label },
+                    ignored = ignoredSyncPlan,
                     onRefreshLauncher = {
                         LogStore.info(context, "Launcher refresh requested")
                         sendLauncherRefresh(context)
                     },
                     onOpenLogs = onOpenLogs,
+                    onIgnoreSync = { ignoredSyncPlan = true },
                     onSync = {
                         val apps = installedApps ?: return@HomeScreen
                         val index = iconIndex ?: return@HomeScreen
@@ -294,7 +330,6 @@ private fun MainPagerScreen(
 
                 1 -> AppsScreen(
                     apps = installedApps,
-                    indexError = iconIndexError,
                     contentPadding = mainContentPadding,
                     isRefreshing = refreshingApps,
                     onRefresh = {

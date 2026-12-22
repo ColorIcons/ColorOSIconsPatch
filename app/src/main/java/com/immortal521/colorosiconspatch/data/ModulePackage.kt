@@ -13,6 +13,8 @@ internal val MODULE_FILES = listOf(
     "post-mount.sh", "mount-icons.sh", "service.sh", "boot-completed.sh", "uninstall.sh"
 )
 
+fun bundledModuleScriptNames(): List<String> = MODULE_FILES.filter { it.endsWith(".sh") }
+
 internal fun moduleProperties(text: String): Properties = Properties().apply { load(text.reader()) }
 
 data class ModuleVersion(val name: String, val code: Long, val api: Int?)

@@ -10,6 +10,7 @@ class IconIndexSecurityTest {
         assertTrue(isSafeIconFileName("recfg_example.png"))
         assertTrue(isSafeIconFileName("rec_night_ 2x1.png"))
         assertTrue(isSafeIconFileName("图标.png"))
+        assertTrue(isSafeIconFileName("#U5fae#U4fe1.png"))
         assertFalse(isSafeIconFileName("../outside.png"))
         assertFalse(isSafeIconFileName("/absolute.png"))
         assertTrue(isSafePackageName("com.example.app"))
@@ -28,6 +29,8 @@ class IconIndexSecurityTest {
         assertTrue(activeMonochromeFileName("monochrome_dark_download.png") == "monochrome_dark.png")
         assertTrue(activeMonochromeFileName("monochrome.png") == "monochrome.png")
         assertTrue(downloadedMonochromeFileName("monochrome_2x2.png") == "monochrome_2x2_download.png")
+        assertTrue(downloadedMonochromeFileName("monochrome_download.png") == "monochrome_download.png")
+        assertTrue(downloadedMonochromeFileName("monochrome_2x1_download.png") == "monochrome_2x1_download.png")
     }
 
     @Test

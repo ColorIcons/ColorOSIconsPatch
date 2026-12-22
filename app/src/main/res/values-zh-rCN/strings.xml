@@ -175,4 +175,5 @@
   <string name="log_scroll_top">滚动到顶部</string>
   <string name="log_scroll_bottom">滚动到底部</string>
   <string name="log_clear">清除日志</string>
+    <string name="files_to_download">需下载</string><string name="files_to_remove">需移除</string><string name="download_size">大小</string><string name="ignore">忽略</string><string name="module_available_short">更新</string><string name="module_management_summary">管理已安装的 ColorOS 图标模块</string><string name="module_script_summary">模块脚本</string>
 </resources>

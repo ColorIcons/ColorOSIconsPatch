@@ -183,6 +183,8 @@ suspend fun loadInstalledApps(
 ): List<InstalledApp> = coroutineScope {
     val packageManager = context.packageManager
     val ownPackage = context.packageName
+    val localIconPackages = loadLocalIconPackages()
+    val adaptedPackageSet = adaptedPackages + localIconPackages
     val applications = packageManager
         .getInstalledApplications(
             android.content.pm.PackageManager.ApplicationInfoFlags.of(0L)
@@ -212,7 +214,7 @@ suspend fun loadInstalledApps(
                         applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_UPDATED_SYSTEM_APP != 0,
                 userId = applicationInfo.uid / 100000
             ).also { installedAppCache[applicationInfo.packageName] = it }
-            base.copy(isAdapted = applicationInfo.packageName in adaptedPackages)
+            base.copy(isAdapted = applicationInfo.packageName in adaptedPackageSet)
         }
     }.awaitAll()
         .sortedWith(compareBy(String.CASE_INSENSITIVE_ORDER) { it.label })

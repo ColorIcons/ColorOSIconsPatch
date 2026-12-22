@@ -41,11 +41,31 @@ data class IconPackage(
 )
 
 fun loadCachedIconPackage(context: Context, packageName: String): IconPackage? {
+    loadLocalIconPackage(packageName)?.let { return it }
     val cache = File(context.filesDir, INDEX_CACHE)
-    if (!cache.isFile) return null
-    return runCatching {
+    return if (cache.isFile) runCatching {
         parseIndex(cache.readText(), supportedDownloadVariants().toSet()).second[packageName]
-    }.getOrNull()
+    }.getOrNull() else null
+}
+
+fun loadLocalIconPackages(): Set<String> = runRoot(
+    "find ${shellQuote(ICON_STORAGE_ROOT)} -mindepth 2 -maxdepth 2 -type f"
+).let { result ->
+    if (result.first != 0) emptySet() else result.second.lineSequence().mapNotNull { path ->
+        path.trim().removePrefix("$ICON_STORAGE_ROOT/").substringBefore('/').takeIf(::isSafePackageName)
+    }.toSet()
+}
+
+private fun loadLocalIconPackage(packageName: String): IconPackage? {
+    if (!isSafePackageName(packageName)) return null
+    val prefix = "$ICON_STORAGE_ROOT/$packageName/"
+    val files = runRoot("find ${shellQuote(prefix)} -maxdepth 1 -type f").let { result ->
+        if (result.first != 0) emptyList() else result.second.lineSequence().mapNotNull { path ->
+            val name = path.trim().removePrefix(prefix).takeIf(::isSafeIconFileName) ?: return@mapNotNull null
+            IconFile(name, "", "", File(prefix, name).length())
+        }.toList()
+    }
+    return files.takeIf { it.isNotEmpty() }?.let { IconPackage(packageName, it) }
 }
 
 private val iconPreviewCache = ConcurrentHashMap<String, ImageBitmap>()
@@ -488,7 +508,8 @@ private fun downloadFile(path: String, output: File, baseUrl: String) {
     check(isSafeIconDownloadPath(path)) { "Invalid icon download path" }
     val base = URL(baseUrl)
     check(base.protocol.equals("https", ignoreCase = true)) { "Icon downloads must use HTTPS" }
-    val url = URL(base, "${base.path.trimEnd('/')}/$path")
+    val encodedPath = path.replace("#", "%23")
+    val url = URL(base, "${base.path.trimEnd('/')}/$encodedPath")
     check(url.host == base.host && url.port == base.port) { "Icon download escaped its host" }
     val connection = url.openConnection() as HttpURLConnection
     try {
@@ -519,7 +540,7 @@ private fun sha256(file: File): String {
 }
 
 internal fun downloadedMonochromeFileName(name: String): String =
-    name.removeSuffix(".png") + "_download.png"
+    activeMonochromeFileName(name).removeSuffix(".png") + "_download.png"
 
 internal fun activeMonochromeFileName(name: String): String =
     name.removeSuffix("_download.png").let { base ->
@@ -529,7 +550,7 @@ internal fun activeMonochromeFileName(name: String): String =
 internal fun isSafeIconFileName(value: String): Boolean =
     value.isNotEmpty() && value.length <= 255 &&
             value != "." && value != ".." &&
-            value.none { it == '/' || it == '\\' || it == '\u0000' || it == '\n' || it == '\r' || it == '?' || it == '#' }
+            value.none { it == '/' || it == '\\' || it == '\u0000' || it == '\n' || it == '\r' || it == '?' }
 
 internal fun isSafePackageName(value: String): Boolean =
     value.matches(Regex("[A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z][A-Za-z0-9_]*)+"))
@@ -537,7 +558,7 @@ internal fun isSafePackageName(value: String): Boolean =
 internal fun isSafeIconDownloadPath(value: String): Boolean =
     value.isNotEmpty() && !value.startsWith('/') && !value.startsWith('\\') &&
             !value.contains('%') &&
-            !value.any { it == '\u0000' || it == '\n' || it == '\r' || it == '?' || it == '#' || it == '\\' } &&
+            !value.any { it == '\u0000' || it == '\n' || it == '\r' || it == '?' || it == '\\' } &&
             value.split('/').all { it.isNotEmpty() && it != "." && it != ".." && it.length <= 255 }
 
 internal fun isSafePersistentIconPath(value: String): Boolean {

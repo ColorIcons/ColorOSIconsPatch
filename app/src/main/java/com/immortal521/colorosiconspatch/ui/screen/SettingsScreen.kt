@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -217,7 +218,7 @@ private fun SettingsRoot(modifier: Modifier, padding: PaddingValues, open: (Sett
                     }
                 },
                 {
-                    ModuleManagement()
+                    ModuleManagement { open(SettingsPage.ROOT) }
                 }
             ))
 
@@ -649,11 +650,12 @@ private fun DownloadSettings(modifier: Modifier, padding: PaddingValues, onBack:
 }
 
 @Composable
-private fun SettingsPageScaffold(
+internal fun SettingsPageScaffold(
     title: String,
     modifier: Modifier,
     padding: PaddingValues,
     onBack: (() -> Unit)?,
+    scrollable: Boolean = true,
     content: @Composable () -> Unit
 ) {
     MainScreenScaffold(
@@ -672,7 +674,9 @@ private fun SettingsPageScaffold(
         } ?: {}
     ) { contentModifier ->
         Column(
-            contentModifier.padding(horizontal = 16.dp, vertical = 8.dp),
+            contentModifier
+                .fillMaxSize()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
         ) { content() }
     }

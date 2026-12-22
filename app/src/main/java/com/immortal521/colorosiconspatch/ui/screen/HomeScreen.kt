@@ -7,7 +7,11 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Android
@@ -19,8 +23,12 @@ import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
+import androidx.compose.material.icons.rounded.CloudDownload
+import androidx.compose.material.icons.rounded.Delete
+import androidx.compose.material.icons.rounded.Storage
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -32,6 +40,9 @@ import androidx.compose.material3.SegmentedListItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -42,9 +53,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.immortal521.colorosiconspatch.R
 import com.immortal521.colorosiconspatch.data.CheckStatus
 import com.immortal521.colorosiconspatch.data.IconSyncPlan
@@ -57,6 +70,7 @@ import com.immortal521.colorosiconspatch.data.xposedServiceAvailability
 import com.immortal521.colorosiconspatch.ui.component.material.LocalListItemShapes
 import com.immortal521.colorosiconspatch.ui.component.material.SegmentedColumn
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
@@ -66,6 +80,11 @@ fun HomeScreen(
     progress: IconSyncProgress? = null,
     syncing: Boolean = false,
     error: String? = null,
+    isRefreshing: Boolean = false,
+    onRefresh: () -> Unit = {},
+    appLabels: Map<String, String> = emptyMap(),
+    ignored: Boolean = false,
+    onIgnoreSync: () -> Unit = {},
     onSync: () -> Unit = {},
     onRefreshLauncher: () -> Unit = {},
     onOpenLogs: () -> Unit = {}
@@ -100,6 +119,7 @@ fun HomeScreen(
         title = stringResource(R.string.app_name),
         contentPadding = contentPadding,
         modifier = modifier,
+        scrollable = false,
         actions = {
             IconButton(onClick = { showRefreshConfirmation = true }) {
                 Icon(
@@ -109,10 +129,27 @@ fun HomeScreen(
             }
         }
     ) { contentModifier ->
-        Column(
-            modifier = contentModifier.padding(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(13.dp)
+        val pullToRefreshState = rememberPullToRefreshState()
+        PullToRefreshBox(
+            modifier = contentModifier,
+            isRefreshing = isRefreshing,
+            onRefresh = onRefresh,
+            state = pullToRefreshState,
+            indicator = {
+                PullToRefreshDefaults.LoadingIndicator(
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    isRefreshing = isRefreshing,
+                    state = pullToRefreshState
+                )
+            }
         ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
             RootStatusCard(
                 implementation = environment.implementation,
                 root = environment.root,
@@ -122,12 +159,14 @@ fun HomeScreen(
                 rootVersion = environment.rootVersion
             )
 
-            if (canReadApps && (plan == null || plan.totalChanges > 0 || syncing || error != null)) {
+            if (canReadApps && !ignored && (plan == null || plan.totalChanges > 0 || syncing || error != null)) {
                 IconSyncCard(
                     plan = plan,
                     progress = progress,
                     syncing = syncing,
                     error = error,
+                    appLabels = appLabels,
+                    onIgnore = onIgnoreSync,
                     onSync = onSync
                 )
             }
@@ -158,6 +197,7 @@ fun HomeScreen(
                     }
                 )
             }))
+            }
         }
     }
 
@@ -296,6 +336,8 @@ private fun IconSyncCard(
     progress: IconSyncProgress?,
     syncing: Boolean,
     error: String?,
+    appLabels: Map<String, String>,
+    onIgnore: () -> Unit,
     onSync: () -> Unit
 ) {
     Card(
@@ -320,11 +362,18 @@ private fun IconSyncCard(
                         style = MaterialTheme.typography.titleMediumEmphasized
                     )
                     Text(
-                        progress.currentApp ?: stringResource(R.string.preparing),
+                        progress.currentApp?.let { appLabels[it] ?: it }
+                            ?: stringResource(R.string.preparing),
                         style = MaterialTheme.typography.bodyMedium
                     )
-                    progress.currentFile?.let {
-                        Text(it, style = MaterialTheme.typography.bodySmall)
+                    Box(modifier = Modifier.fillMaxWidth().height(20.dp)) {
+                        progress.currentFile?.let {
+                            Text(
+                                displayIconFileName(it),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1
+                            )
+                        }
                     }
                     LinearProgressIndicator(
                         progress = {
@@ -350,17 +399,32 @@ private fun IconSyncCard(
                         stringResource(R.string.icon_changes_found, plan.affectedApps),
                         style = MaterialTheme.typography.titleMediumEmphasized
                     )
-                    Text(
-                        stringResource(
-                            R.string.files_to_update,
-                            plan.updates.size,
-                            plan.staleFiles.size,
-                            formatBytes(plan.totalBytes)
-                        ),
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                    Button(onClick = onSync, enabled = !syncing) {
-                        Text(stringResource(R.string.download_update))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        ChangeCount(Icons.Rounded.CloudDownload, stringResource(R.string.files_to_download), plan.updates.size.toString(), Modifier.weight(1f))
+                        ChangeCount(Icons.Rounded.Delete, stringResource(R.string.files_to_remove), plan.staleFiles.size.toString(), Modifier.weight(1f))
+                        ChangeCount(Icons.Rounded.Storage, stringResource(R.string.download_size), formatBytes(plan.totalBytes), Modifier.weight(1f))
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = onIgnore,
+                            enabled = !syncing,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.ignore), maxLines = 1)
+                        }
+                        Button(
+                            onClick = onSync,
+                            enabled = !syncing,
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(stringResource(R.string.download_update), maxLines = 1)
+                        }
                     }
                 }
             }
@@ -373,6 +437,23 @@ private fun IconSyncCard(
             }
         }
     }
+}
+
+@Composable
+private fun ChangeCount(icon: ImageVector, label: String, value: String, modifier: Modifier = Modifier) {
+    Column(modifier = modifier) {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+        Text(label, style = MaterialTheme.typography.labelSmall, maxLines = 1)
+        Text(value, style = MaterialTheme.typography.titleSmallEmphasized, maxLines = 1)
+    }
+}
+
+private fun displayIconFileName(value: String): String {
+    val decoded = Regex("#U([0-9a-fA-F]{4,6})").replace(value) {
+        it.groupValues[1].toIntOrNull(16)?.let { code -> String(Character.toChars(code)) } ?: it.value
+    }
+    if (decoded.length <= 32) return decoded
+    return decoded.take(16) + "…" + decoded.takeLast(15)
 }
 
 @Composable

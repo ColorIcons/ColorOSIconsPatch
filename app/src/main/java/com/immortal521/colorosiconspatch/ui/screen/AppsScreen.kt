@@ -33,6 +33,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
 import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -48,7 +49,6 @@ import com.immortal521.colorosiconspatch.data.InstalledApp
 fun AppsScreen(
     modifier: Modifier = Modifier,
     apps: List<InstalledApp>?,
-    indexError: String? = null,
     isRefreshing: Boolean = false,
     onRefresh: () -> Unit = {},
     contentPadding: PaddingValues = PaddingValues(),
@@ -61,23 +61,25 @@ fun AppsScreen(
     var showOtherUserApps by rememberSaveable { mutableStateOf(false) }
     var sortMenuVisible by rememberSaveable { mutableStateOf(false) }
     var filterMenuVisible by rememberSaveable { mutableStateOf(false) }
-    val visibleApps = apps?.asSequence()
-        ?.filter {
-            (it.userId == 0 || showOtherUserApps) &&
-                    (showSystemApps || !it.isSystem)
-        }
-        ?.filter {
-            searchText.isBlank() || it.label.contains(searchText, ignoreCase = true) ||
-                    it.packageName.contains(searchText, ignoreCase = true)
-        }
-        ?.sortedWith(
-            when (sortBy) {
-                AppSort.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.label }
-                AppSort.PACKAGE -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.packageName }
-                AppSort.RECENT -> compareByDescending { it.installTime }
+    val visibleApps = remember(apps, searchText, sortBy, showSystemApps, showOtherUserApps) {
+        apps?.asSequence()
+            ?.filter {
+                (it.userId == 0 || showOtherUserApps) &&
+                        (showSystemApps || !it.isSystem)
             }
-        )
-        ?.toList()
+            ?.filter {
+                searchText.isBlank() || it.label.contains(searchText, ignoreCase = true) ||
+                        it.packageName.contains(searchText, ignoreCase = true)
+            }
+            ?.sortedWith(
+                when (sortBy) {
+                    AppSort.NAME -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.label }
+                    AppSort.PACKAGE -> compareBy(String.CASE_INSENSITIVE_ORDER) { it.packageName }
+                    AppSort.RECENT -> compareByDescending { it.installTime }
+                }
+            )
+            ?.toList()
+    }
 
     MainScreenScaffold(
         title = stringResource(R.string.apps),
@@ -210,19 +212,6 @@ fun AppsScreen(
                                 bottom = 16.dp
                             )
                         ) {
-                            item {
-                                indexError?.let {
-                                    Text(
-                                        text = it,
-                                        modifier = Modifier.padding(
-                                            horizontal = 8.dp,
-                                            vertical = 8.dp
-                                        ),
-                                        color = MaterialTheme.colorScheme.tertiary,
-                                        style = MaterialTheme.typography.bodySmall
-                                    )
-                                }
-                            }
                             itemsIndexed(
                                 visibleApps,
                                 key = { _, app -> app.packageName }) { index, app ->
