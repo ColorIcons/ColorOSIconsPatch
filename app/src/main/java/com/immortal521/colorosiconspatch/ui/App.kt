@@ -50,6 +50,7 @@ import com.immortal521.colorosiconspatch.ui.screen.LogScreen
 import com.immortal521.colorosiconspatch.ui.screen.SettingsPage
 import com.immortal521.colorosiconspatch.ui.screen.SettingsScreen
 import com.immortal521.colorosiconspatch.ui.screen.ThemeSettingsScreen
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -279,10 +280,11 @@ private fun MainPagerScreen(
                                 }
                                 sendLauncherRefresh(context)
                                 LogStore.info(context, "Icon sync completed")
+                            } catch (error: CancellationException) {
+                                throw error
                             } catch (error: Exception) {
-                                syncError = error.message
-                                    ?: moduleUpdateFailedMessage
-                                LogStore.error(context, "Icon sync failed: ${syncError}")
+                                syncError = error.message ?: moduleUpdateFailedMessage
+                                LogStore.error(context, "Icon sync failed: $syncError")
                             } finally {
                                 syncing = false
                             }

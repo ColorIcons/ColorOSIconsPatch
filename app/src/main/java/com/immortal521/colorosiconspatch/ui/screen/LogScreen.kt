@@ -107,14 +107,14 @@ fun LogScreen(onBack: () -> Unit) {
             IconButton(onClick = {
                 scope.launch {
                     val file = withContext(Dispatchers.IO) { LogStore.zip(context) }
-                val uri =
-                    FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
-                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                    type = "application/zip"; putExtra(
-                    Intent.EXTRA_STREAM,
-                    uri
-                ); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                }, null))
+                    val uri =
+                        FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
+                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                        type = "application/zip"; putExtra(
+                        Intent.EXTRA_STREAM,
+                        uri
+                    ); addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }, null))
                 }
             }) { Icon(Icons.Filled.IosShare, stringResource(R.string.log_share)) }
             IconButton(onClick = { saveLauncher.launch(LogStore.exportFileName()) }) {

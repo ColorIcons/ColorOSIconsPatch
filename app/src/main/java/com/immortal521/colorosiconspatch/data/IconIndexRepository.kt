@@ -120,7 +120,10 @@ fun loadIconIndex(
                     )
                 }
             } catch (cacheError: Exception) {
-                LogStore.error(context, "Cached icon index is invalid: ${cacheError.javaClass.simpleName}: ${cacheError.message.orEmpty()}")
+                LogStore.error(
+                    context,
+                    "Cached icon index is invalid: ${cacheError.javaClass.simpleName}: ${cacheError.message.orEmpty()}"
+                )
                 IconIndexLoadResult(
                     emptyMap(),
                     error = context.getString(com.immortal521.colorosiconspatch.R.string.icon_index_read_failed),
@@ -215,9 +218,13 @@ data class IconSyncPlan(
     val totalChanges: Int get() = updates.size + staleFiles.size + moves.size
     val totalBytes: Long get() = updates.sumOf { it.file.size }
     val affectedApps: Int
-        get() = (updates.map { it.packageName } + moves.map { it.packageName } + staleFiles.map {
-            it.substringAfter(ICON_STORAGE_ROOT).trimStart('/').substringBefore('/')
-        })
+        get() = buildList {
+            this@IconSyncPlan.updates.mapTo(this) { it.packageName }
+            this@IconSyncPlan.moves.mapTo(this) { it.packageName }
+            this@IconSyncPlan.staleFiles.mapTo(this) {
+                it.substringAfter(ICON_STORAGE_ROOT).trimStart('/').substringBefore('/')
+            }
+        }
             .filter(String::isNotBlank)
             .distinct()
             .size
@@ -296,13 +303,20 @@ fun buildIconSyncPlan(
                 val target = if (useNative) parked else normal
                 val alternate = if (useNative) normal else parked
                 keep += target
-                when {
-                    checksums[target] == iconFile.sha256 -> Unit
-                    checksums[alternate] == iconFile.sha256 -> moves += IconFileMove(packageName, alternate, target)
+                when (iconFile.sha256) {
+                    checksums[target] -> Unit
+                    checksums[alternate] -> moves += IconFileMove(packageName, alternate, target)
                     else -> {
                         totalBytes += iconFile.size
                         check(totalBytes <= MAX_TOTAL_DOWNLOAD_BYTES) { "Icon download plan is too large" }
-                        add(IconFileUpdate(packageName, iconFile.copy(name = target.substringAfterLast('/')), target, iconFile.size))
+                        add(
+                            IconFileUpdate(
+                                packageName,
+                                iconFile.copy(name = target.substringAfterLast('/')),
+                                target,
+                                iconFile.size
+                            )
+                        )
                     }
                 }
             }
@@ -483,7 +497,9 @@ private fun downloadFile(path: String, output: File, baseUrl: String) {
         connection.connect()
         check(connection.responseCode in 200..299) { "HTTP ${connection.responseCode}" }
         check(connection.contentLengthLong in -1..MAX_ICON_FILE_BYTES) { "Icon file is too large" }
-        connection.inputStream.use { input -> output.outputStream().use { input.copyBoundedTo(it, MAX_ICON_FILE_BYTES) } }
+        connection.inputStream.use { input ->
+            output.outputStream().use { input.copyBoundedTo(it, MAX_ICON_FILE_BYTES) }
+        }
     } finally {
         connection.disconnect()
     }

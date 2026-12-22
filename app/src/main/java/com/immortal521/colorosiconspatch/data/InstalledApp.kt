@@ -164,7 +164,11 @@ private fun findMonochromeDrawable(
                     android.util.Xml.asAttributeSet(it),
                     intArrayOf(android.R.attr.drawable)
                 )
-                monochromeId = try { attrs.getResourceId(0, 0) } finally { attrs.recycle() }
+                monochromeId = try {
+                    attrs.getResourceId(0, 0)
+                } finally {
+                    attrs.recycle()
+                }
                 break
             }
             event = it.next()

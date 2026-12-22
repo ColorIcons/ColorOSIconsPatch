@@ -23,7 +23,6 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
@@ -58,7 +57,6 @@ import com.immortal521.colorosiconspatch.data.xposedServiceAvailability
 import com.immortal521.colorosiconspatch.ui.component.material.LocalListItemShapes
 import com.immortal521.colorosiconspatch.ui.component.material.SegmentedColumn
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
     modifier: Modifier = Modifier,
@@ -225,10 +223,12 @@ private fun RootStatusCard(
     val rootStatusText = when {
         root == CheckStatus.CHECKING || rootAccess == CheckStatus.CHECKING ->
             stringResource(R.string.environment_checking)
+
         rootAccess != CheckStatus.PASSED -> stringResource(
             R.string.root_unavailable_summary,
             stringResource(R.string.root_permission)
         )
+
         root != CheckStatus.PASSED -> stringResource(R.string.root_manager_missing)
         else -> stringResource(
             R.string.root_manager_version,

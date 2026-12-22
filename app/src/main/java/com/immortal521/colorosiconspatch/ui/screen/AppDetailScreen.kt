@@ -57,6 +57,7 @@ import com.immortal521.colorosiconspatch.data.loadNativeMonochrome
 import com.immortal521.colorosiconspatch.data.sendLauncherRefresh
 import com.immortal521.colorosiconspatch.ui.component.material.LocalListItemShapes
 import com.immortal521.colorosiconspatch.ui.component.material.SegmentedColumn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -118,9 +119,9 @@ fun AppDetailScreen(
         withContext(Dispatchers.IO) {
             val loaded = loadCachedIconPackage(context, packageName)
             appPackage = loaded
-            nativePreview = loadNativeMonochrome(context, packageName)?.let { drawable ->
-                drawable.toBitmap(192, 192).asImageBitmap()
-            }
+            nativePreview = loadNativeMonochrome(context, packageName)
+                ?.toBitmap(192, 192)
+                ?.asImageBitmap()
             val previewDispatcher = Dispatchers.IO.limitedParallelism(4)
             previews = coroutineScope {
                 loaded?.files.orEmpty().map { file ->
@@ -187,24 +188,23 @@ fun AppDetailScreen(
                             Switch(
                                 checked = selectedSource == "native",
                                 onCheckedChange = { enabled ->
-                                    if (canSwitchSource) {
-                                        scope.launch {
-                                            switchError = null
-                                            runCatching {
-                                                switchMonochromeFiles(context, packageName, downloadedFiles, enabled)
-                                            }.onSuccess {
-                                                AppSettingsState.update(context) { current ->
-                                                    current.copy(
-                                                        monochromeSources = current.monochromeSources
-                                                            .filterNot { value -> value == packageName || value == "native:$packageName" }
-                                                            .toSet() + if (enabled) "native:$packageName" else packageName
-                                                    )
-                                                }
-                                                clearCachedIconBitmaps(packageName)
-                                                sendLauncherRefresh(context)
-                                            }.onFailure { error ->
-                                                switchError = error.message ?: context.getString(R.string.write_icons_failed)
+                                    scope.launch {
+                                        switchError = null
+                                        try {
+                                            switchMonochromeFiles(context, packageName, downloadedFiles, enabled)
+                                            AppSettingsState.update(context) { current ->
+                                                current.copy(
+                                                    monochromeSources = current.monochromeSources
+                                                        .filterNot { value -> value == packageName || value == "native:$packageName" }
+                                                        .toSet() + if (enabled) "native:$packageName" else packageName
+                                                )
                                             }
+                                            clearCachedIconBitmaps(packageName)
+                                            sendLauncherRefresh(context)
+                                        } catch (error: CancellationException) {
+                                            throw error
+                                        } catch (error: Exception) {
+                                            switchError = error.message ?: context.getString(R.string.write_icons_failed)
                                         }
                                     }
                                 },

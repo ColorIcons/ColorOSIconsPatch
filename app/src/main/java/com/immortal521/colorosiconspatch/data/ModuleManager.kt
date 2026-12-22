@@ -113,6 +113,7 @@ private suspend fun installModulePackage(
                         FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", exported)
                     )
                 }
+
                 RootImplementation.MAGISK, RootImplementation.KERNELSU -> {
                     val command = when (implementation) {
                         RootImplementation.MAGISK -> "magisk --install-module"
@@ -135,6 +136,7 @@ private suspend fun installModulePackage(
                         context.getString(R.string.module_installed) + "\n" + context.getString(R.string.module_restart_summary)
                     )
                 }
+
                 RootImplementation.UNKNOWN -> ModuleOperationResult(
                     ModuleOperationStatus.FAILED, context.getString(R.string.root_manager_missing)
                 )
@@ -153,13 +155,14 @@ private suspend fun installModulePackage(
 }
 
 private fun exportModuleZip(zip: File, context: Context): File {
-    val destination = File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "$ICON_MODULE_ID.zip")
+    val destination =
+        File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), "$ICON_MODULE_ID.zip")
     val temporary = File(destination.parentFile, "${destination.name}.tmp")
     val result = Shell.cmd(
         "mkdir -p ${moduleShellQuote(destination.parent)} && " +
-            "cp ${moduleShellQuote(zip.path)} ${moduleShellQuote(temporary.path)} && " +
-            "chmod 0644 ${moduleShellQuote(temporary.path)} && " +
-            "mv -f ${moduleShellQuote(temporary.path)} ${moduleShellQuote(destination.path)}"
+                "cp ${moduleShellQuote(zip.path)} ${moduleShellQuote(temporary.path)} && " +
+                "chmod 0644 ${moduleShellQuote(temporary.path)} && " +
+                "mv -f ${moduleShellQuote(temporary.path)} ${moduleShellQuote(destination.path)}"
     ).exec()
     check(result.isSuccess) { "Unable to export module ZIP: ${result.err.joinToString("\n")}" }
     destination.setReadable(true, false)
@@ -176,17 +179,18 @@ suspend fun inspectInstalledModule(context: Context): InstalledModule = withCont
     val command = buildString {
         for (base in listOf("modules", "modules_update")) {
             append("echo SECTION_$base; for id in $ICON_MODULE_ID ${ICON_MODULE_ID.lowercase()}; do ")
-            append("path=\"/data/adb/$base/\$id\"; ")
-            append("if [ -f \"\$path/module.prop\" ]; then cat \"\$path/module.prop\"; echo; ")
-            append("[ ! -e \"\$path/disable\" ] || echo disabled=true; ")
-            append("[ ! -e \"\$path/remove\" ] || echo removing=true; break; fi; done; ")
+            append($$"""path="/data/adb/$$base/$id"; """)
+            append($$"""if [ -f "$path/module.prop" ]; then cat "$path/module.prop"; echo; """)
+            append($$"""[ ! -e "$path/disable" ] || echo disabled=true; """)
+            append($$"""[ ! -e "$path/remove" ] || echo removing=true; break; fi; done; """)
         }
         append("true")
     }
     val result = Shell.cmd(command).exec()
     check(result.isSuccess) { "Cannot read module status" }
     val text = result.out.joinToString("\n") + "\n"
-    val active = moduleProperties(text.substringAfter("SECTION_modules\n", "").substringBefore("SECTION_modules_update"))
+    val active =
+        moduleProperties(text.substringAfter("SECTION_modules\n", "").substringBefore("SECTION_modules_update"))
     val pending = moduleProperties(text.substringAfter("SECTION_modules_update\n", ""))
     val activeVersion = moduleVersion(active)
     val pendingVersion = moduleVersion(pending)
@@ -202,10 +206,12 @@ suspend fun inspectInstalledModule(context: Context): InstalledModule = withCont
 }
 
 suspend fun checkModuleRelease(): ModuleRelease = withContext(Dispatchers.IO) {
-    val releases = moduleConnection(MODULE_METADATA_URL, mapOf(
-        "Accept" to "application/vnd.github+json",
-        "User-Agent" to "ColorOSIconsPatch"
-    )) { connection ->
+    val releases = moduleConnection(
+        MODULE_METADATA_URL, mapOf(
+            "Accept" to "application/vnd.github+json",
+            "User-Agent" to "ColorOSIconsPatch"
+        )
+    ) { connection ->
         connection.inputStream.use { input ->
             val bytes = input.readNBytes(262145)
             check(bytes.size <= 262144) { "Module release list too large" }

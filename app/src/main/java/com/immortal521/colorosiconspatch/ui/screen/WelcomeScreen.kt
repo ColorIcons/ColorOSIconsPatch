@@ -77,11 +77,12 @@ fun WelcomeScreen(
         rootStatus == CheckStatus.PASSED &&
                 moduleStatus == CheckStatus.PASSED &&
                 (xposedStatus == CheckStatus.PASSED || xposedStatus == CheckStatus.UNVERIFIED) &&
-                        rebootReady -> WelcomeStep.COMPLETE
+                rebootReady -> WelcomeStep.COMPLETE
 
         rootStatus == CheckStatus.PASSED &&
                 moduleStatus == CheckStatus.PASSED &&
                 (xposedStatus == CheckStatus.PASSED || xposedStatus == CheckStatus.UNVERIFIED) -> WelcomeStep.REBOOT
+
         rootStatus == CheckStatus.PASSED && moduleStatus == CheckStatus.PASSED -> WelcomeStep.XPOSED
         rootStatus == CheckStatus.PASSED -> WelcomeStep.MODULE
         else -> WelcomeStep.ROOT

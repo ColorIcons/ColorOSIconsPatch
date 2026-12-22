@@ -182,84 +182,84 @@ private fun SettingsRoot(modifier: Modifier, padding: PaddingValues, open: (Sett
     SettingsPageScaffold(stringResource(R.string.settings), modifier, padding, null) {
         SegmentedColumn(
             content = listOf(
-            {
-                SwitchItem(
-                    Icons.Filled.SystemUpdate,
-                    stringResource(R.string.auto_check_updates),
-                    stringResource(R.string.auto_check_updates_summary),
-                    settings.autoCheckUpdates
-                ) {
-                    AppSettingsState.update(context) { it.copy(autoCheckUpdates = !it.autoCheckUpdates) }
-                }
-            },
-            {
-                ActionItem(
-                    Icons.Filled.SystemUpdate,
-                    stringResource(R.string.check_updates),
-                    result?.message ?: stringResource(R.string.check_updates_summary),
-                    onClick = { if (result?.apkUrl != null) startUpdate() else checkUpdates() }
-                ) {
-                    Button(
-                        onClick = { if (result?.apkUrl != null) startUpdate() else checkUpdates() },
-                        enabled = !checking && !downloading
+                {
+                    SwitchItem(
+                        Icons.Filled.SystemUpdate,
+                        stringResource(R.string.auto_check_updates),
+                        stringResource(R.string.auto_check_updates_summary),
+                        settings.autoCheckUpdates
                     ) {
-                        if (checking) {
-                            CircularProgressIndicator(
-                                modifier = Modifier.size(18.dp),
-                                strokeWidth = 2.dp
-                            )
-                        } else if (downloading) {
-                            Text("$downloadProgress%")
-                        } else {
-                            Text(stringResource(if (result?.apkUrl != null) R.string.update else R.string.check))
+                        AppSettingsState.update(context) { it.copy(autoCheckUpdates = !it.autoCheckUpdates) }
+                    }
+                },
+                {
+                    ActionItem(
+                        Icons.Filled.SystemUpdate,
+                        stringResource(R.string.check_updates),
+                        result?.message ?: stringResource(R.string.check_updates_summary),
+                        onClick = { if (result?.apkUrl != null) startUpdate() else checkUpdates() }
+                    ) {
+                        Button(
+                            onClick = { if (result?.apkUrl != null) startUpdate() else checkUpdates() },
+                            enabled = !checking && !downloading
+                        ) {
+                            if (checking) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp
+                                )
+                            } else if (downloading) {
+                                Text("$downloadProgress%")
+                            } else {
+                                Text(stringResource(if (result?.apkUrl != null) R.string.update else R.string.check))
+                            }
                         }
                     }
+                },
+                {
+                    ModuleManagement()
                 }
-            },
-            {
-                ModuleManagement()
-            }
-        ))
+            ))
 
         SegmentedColumn(
             content = listOf(
-            {
-                ArrowItem(
-                    Icons.Filled.Palette,
-                    stringResource(R.string.theme),
-                    stringResource(R.string.theme_summary)
-                ) { open(SettingsPage.THEME) }
-            },
-            {
-                val languageIndex =
-                    languages.indexOfFirst { it.second == currentLanguageTag(context) }
-                        .coerceAtLeast(0)
-                SegmentedDropdownItem(
-                    icon = Icons.Filled.Language,
-                    title = stringResource(R.string.language),
-                    summary = stringResource(R.string.language),
-                    items = languages.map { it.first },
-                    selectedIndex = languageIndex,
-                    onItemSelected = { index ->
-                        setAppLanguage(
-                            context,
-                            languages[index].second
-                        )
-                    }
-                )
-            }
-        ))
+                {
+                    ArrowItem(
+                        Icons.Filled.Palette,
+                        stringResource(R.string.theme),
+                        stringResource(R.string.theme_summary)
+                    ) { open(SettingsPage.THEME) }
+                },
+                {
+                    val languageIndex =
+                        languages.indexOfFirst { it.second == currentLanguageTag(context) }
+                            .coerceAtLeast(0)
+                    SegmentedDropdownItem(
+                        icon = Icons.Filled.Language,
+                        title = stringResource(R.string.language),
+                        summary = stringResource(R.string.language),
+                        items = languages.map { it.first },
+                        selectedIndex = languageIndex,
+                        onItemSelected = { index ->
+                            setAppLanguage(
+                                context,
+                                languages[index].second
+                            )
+                        }
+                    )
+                }
+            ))
 
         SegmentedColumn(
             content = listOf(
-            {
-                ArrowItem(
-                    Icons.Filled.CloudDownload,
-                    stringResource(R.string.download_settings),
-                    stringResource(R.string.download_settings_summary)
-                ) { open(SettingsPage.DOWNLOAD) }
-            }
-        ))
+                {
+                    ArrowItem(
+                        Icons.Filled.CloudDownload,
+                        stringResource(R.string.download_settings),
+                        stringResource(R.string.download_settings_summary)
+                    ) { open(SettingsPage.DOWNLOAD) }
+                }
+            ))
     }
 }
 
@@ -773,8 +773,7 @@ private fun checkForUpdate(context: android.content.Context): UpdateCheckResult 
                 val body = connection.inputStream.bufferedReader().use { it.readText() }
                 val releases = org.json.JSONArray(body)
                 val latest = (0 until releases.length()).asSequence()
-                    .map { releases.getJSONObject(it) }
-                    .mapNotNull { release ->
+                    .map { releases.getJSONObject(it) }.firstNotNullOfOrNull { release ->
                         val tag = release.optString("tag_name").removePrefix("v")
                         val assets = release.optJSONArray("assets")
                         val apkUrl = (0 until (assets?.length() ?: 0)).asSequence()
@@ -784,7 +783,6 @@ private fun checkForUpdate(context: android.content.Context): UpdateCheckResult 
                             ?.takeIf { it.startsWith("https://github.com/ColorIcons/ColorOSIconsPatch/releases/download/") }
                         if (compareVersions(tag, currentVersion(context)) > 0 && apkUrl != null) tag to apkUrl else null
                     }
-                    .firstOrNull()
                 if (latest != null) {
                     UpdateCheckResult(context.getString(R.string.release_available), latest.second)
                 } else {

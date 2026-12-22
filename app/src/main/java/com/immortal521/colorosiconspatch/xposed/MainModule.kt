@@ -5,6 +5,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
+import android.content.pm.LauncherActivityInfo
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -15,6 +16,7 @@ import com.highcapable.yukihookapi.hook.log.YLog
 import com.highcapable.yukihookapi.hook.xposed.YukiHookXposedModule
 import com.highcapable.yukihookapi.hook.xposed.bridge.event.registerFrameworkEvents
 import com.highcapable.yukihookapi.hook.xposed.bridge.event.v101.onModuleLoaded
+import java.io.File
 import java.lang.ref.WeakReference
 
 @YukiHookLibXposedEntry(
@@ -115,6 +117,41 @@ class MainModule : YukiHookXposedModule {
                         proceed()
                     }
                 }
+                val cachingLogic =
+                    classLoader.loadClass("com.android.launcher3.icons.OplusLauncherActivityCachingLogic")
+                cachingLogic.getDeclaredMethod("loadIcon", Context::class.java, LauncherActivityInfo::class.java)
+                    .intercept {
+                        val original = proceed()
+                        val context = args[0] as? Context ?: return@intercept original
+                        val activity = args[1] as? LauncherActivityInfo ?: return@intercept original
+                        val component = activity.componentName
+                        val replacement = runCatching {
+                            val info = context.packageManager.getActivityInfo(component, 0)
+                            val monochrome = File("/data/oplus/uxicons/${component.packageName}/monochrome.png")
+                            if (info.targetActivity.isNullOrBlank() || !monochrome.isFile || !monochrome.canRead()) {
+                                return@runCatching null
+                            }
+
+                            val appIcon = context.packageManager.getApplicationIcon(component.packageName)
+                            val iconsClass = classLoader.loadClass("com.android.launcher3.icons.LauncherIcons")
+                            val bitmapInfoClass = classLoader.loadClass("com.android.launcher3.icons.BitmapInfo")
+                            if (!bitmapInfoClass.isInstance(original)) return@runCatching null
+                            val icons = iconsClass.getMethod("obtain", Context::class.java).invoke(null, context)
+                            try {
+                                iconsClass.getMethod(
+                                    "createBadgedIconBitmap",
+                                    android.graphics.drawable.Drawable::class.java
+                                )
+                                    .invoke(icons, appIcon)
+                            } finally {
+                                iconsClass.getMethod("recycle").invoke(icons)
+                            }
+                        }.onFailure { writeLog(Log.WARN, "Alias icon override skipped for $component", it) }.getOrNull()
+                        if (replacement != null) {
+                            writeLog(Log.INFO, "Using application icon for alias with module monochrome: $component")
+                            replacement
+                        } else original
+                    }
                 writeLog(Log.INFO, "Hooks installed for $targetPackage")
             } catch (error: Throwable) {
                 writeLog(Log.ERROR, "Failed to hook $targetPackage", error)
@@ -140,7 +177,7 @@ class MainModule : YukiHookXposedModule {
         val refreshReceiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
-                    ACTION_PING -> setResultCode(android.app.Activity.RESULT_OK)
+                    ACTION_PING -> resultCode = android.app.Activity.RESULT_OK
                     ACTION_REFRESH -> scheduleLauncherRefresh()
                 }
             }
@@ -217,7 +254,7 @@ class MainModule : YukiHookXposedModule {
                     cacheField.isAccessible = true
                     val cache = cacheField.get(holder) ?: continue
                     runCatching { cache.javaClass.getMethod("evictAll").invoke(cache) }
-                    if (cache is MutableMap<*, *>) (cache as MutableMap<Any?, Any?>).clear()
+                    if (cache is MutableMap<*, *>) cache.clear()
                 }
             }
             writeLog(Log.INFO, "ColorOS UX icon drawable cache cleared")

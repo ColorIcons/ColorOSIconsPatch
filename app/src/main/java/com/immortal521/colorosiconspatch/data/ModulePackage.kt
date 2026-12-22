@@ -34,7 +34,7 @@ data class InstalledModule(
     val rebootRequired: Boolean
 ) {
     fun needsUpdate(available: ModuleVersion): Boolean = !rebootRequired && !removing &&
-        (pending ?: active)?.let { it.api == null || it.code < available.code } ?: true
+            (pending ?: active)?.let { it.api == null || it.code < available.code } ?: true
 }
 
 data class ModuleRelease(val version: ModuleVersion, val url: String, val sha256: String)
@@ -43,7 +43,11 @@ internal fun validateModuleRelease(release: ModuleRelease) {
     require(release.version.code > 0 && release.version.name.isNotBlank()) { "Invalid module version" }
     require(release.version.api == MODULE_API) { "Module requires a different app version" }
     require(Regex("[a-fA-F0-9]{64}").matches(release.sha256)) { "Invalid module checksum" }
-    require(Regex("https://github\\.com/ColorIcons/ColorOSIconsPatch/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\.zip").matches(release.url)) {
+    require(
+        Regex("https://github\\.com/ColorIcons/ColorOSIconsPatch/releases/download/[A-Za-z0-9._-]+/[A-Za-z0-9._-]+\\.zip").matches(
+            release.url
+        )
+    ) {
         "Unexpected module download URL"
     }
 }

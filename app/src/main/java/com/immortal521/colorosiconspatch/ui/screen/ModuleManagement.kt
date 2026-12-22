@@ -114,7 +114,7 @@ internal fun ModuleManagement() {
                 message?.let { Text(it) }
                 if (busy) CircularProgressIndicator()
                 if (state != null && !state.rebootRequired && !state.removing && !state.disabled) {
-                    Button(onClick = { confirmRemote = false }, enabled = !busy && !state.disabled) {
+                    Button(onClick = { confirmRemote = false }, enabled = !busy) {
                         Text(stringResource(R.string.module_install_bundled))
                     }
                 }
@@ -123,7 +123,10 @@ internal fun ModuleManagement() {
                 }
                 val available = release
                 if (available != null && state?.needsUpdate(available.version) == true) {
-                    Button(onClick = { confirmRemote = true }, enabled = !busy && !state.disabled && !state.rebootRequired && !state.removing) {
+                    Button(
+                        onClick = { confirmRemote = true },
+                        enabled = !busy && !state.disabled && !state.rebootRequired && !state.removing
+                    ) {
                         Text(stringResource(R.string.module_available, available.version.name))
                     }
                 }
@@ -142,11 +145,13 @@ internal fun ModuleManagement() {
             confirmButton = {
                 TextButton(onClick = {
                     manualImport = null
-                    result.uri?.let { uri -> context.startActivity(Intent(Intent.ACTION_VIEW).apply {
-                        setDataAndType(uri, "application/zip")
-                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                        clipData = android.content.ClipData.newRawUri("module", uri)
-                    }) }
+                    result.uri?.let { uri ->
+                        context.startActivity(Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/zip")
+                            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                            clipData = android.content.ClipData.newRawUri("module", uri)
+                        })
+                    }
                 }) { Text(stringResource(R.string.open)) }
             }
         )
