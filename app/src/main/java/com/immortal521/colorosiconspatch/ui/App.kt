@@ -277,6 +277,7 @@ private fun MainPagerScreen(
                                         apps.filter { it.hasNativeMonochrome }.mapTo(mutableSetOf()) { it.packageName }
                                     )
                                 }
+                                sendLauncherRefresh(context)
                                 LogStore.info(context, "Icon sync completed")
                             } catch (error: Exception) {
                                 syncError = error.message

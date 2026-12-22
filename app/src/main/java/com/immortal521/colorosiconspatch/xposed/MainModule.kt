@@ -6,6 +6,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.util.Log
 import com.highcapable.yukihookapi.annotation.xposed.YukiHookLibXposedEntry
 import com.highcapable.yukihookapi.hook.factory.encase
@@ -31,6 +33,8 @@ class MainModule : YukiHookXposedModule {
 
         private var launcherRef = WeakReference<Context>(null)
         private var receiver: BroadcastReceiver? = null
+        private val refreshHandler = Handler(Looper.getMainLooper())
+        private var refreshScheduled = false
         private val hookedPackages = mutableSetOf<String>()
         private val pendingLogs = ArrayDeque<PendingLog>()
         private const val MAX_PENDING_LOGS = 100
@@ -84,6 +88,29 @@ class MainModule : YukiHookXposedModule {
                     }
                     result
                 }
+
+                // ColorOS skips the normal model callback for primary-user package changes.
+                // Its own ICON_UPDATED path clears per-activity UX icon caches; replay that
+                // path when PackageManager reports an alias/component icon change.
+                runCatching {
+                    val modelClass = classLoader.loadClass("com.android.launcher3.OplusLauncherModel")
+                    modelClass.getDeclaredMethod(
+                        "onPackageChanged",
+                        String::class.java,
+                        android.os.UserHandle::class.java
+                    ).intercept {
+                        val result = proceed()
+                        runCatching {
+                            val update = modelClass.getDeclaredMethod(
+                                "onAppIconUpdated",
+                                Array<String>::class.java
+                            )
+                            update.isAccessible = true
+                            update.invoke(instance, arrayOf(arg<String>(0)) as Any)
+                        }.onFailure { writeLog(Log.WARN, "Failed to invalidate changed app icon", it) }
+                        result
+                    }
+                }
                 writeLog(Log.INFO, "Hooks installed for $targetPackage")
             } catch (error: Throwable) {
                 writeLog(Log.ERROR, "Failed to hook $targetPackage", error)
@@ -110,7 +137,7 @@ class MainModule : YukiHookXposedModule {
             override fun onReceive(context: Context?, intent: Intent?) {
                 when (intent?.action) {
                     ACTION_PING -> setResultCode(android.app.Activity.RESULT_OK)
-                    ACTION_REFRESH -> refreshLauncher()
+                    ACTION_REFRESH -> scheduleLauncherRefresh()
                 }
             }
         }
@@ -130,16 +157,49 @@ class MainModule : YukiHookXposedModule {
         }
     }
 
+    private fun scheduleLauncherRefresh() {
+        synchronized(this) {
+            if (refreshScheduled) return
+            refreshScheduled = true
+        }
+        // Several files are replaced in one sync. Let them settle and use one native reload.
+        refreshHandler.postDelayed({
+            synchronized(this) { refreshScheduled = false }
+            refreshLauncher()
+        }, 100L)
+    }
+
     private fun refreshLauncher() {
         val context = launcherRef.get() ?: return
         try {
             val appStateClass = context.classLoader.loadClass("com.android.launcher3.LauncherAppState")
-            val getInstance = appStateClass.getMethod("getInstance", Context::class.java)
-            val appState = getInstance.invoke(null, context)
+            val appState = appStateClass.getMethod("getInstance", Context::class.java)
+                .invoke(null, context)
+            // ColorOS 17.6 exposes this overload. Flag 2 makes LauncherAppState update
+            // icon parameters, which clears IconCache's memory/DB entries before reload.
+            val compatRefresh = appStateClass.getDeclaredMethod(
+                "refreshAndReloadLauncherCompat",
+                Int::class.javaPrimitiveType
+            )
+            compatRefresh.isAccessible = true
+            compatRefresh.invoke(appState, 2)
+            writeLog(Log.INFO, "Launcher icons refreshed through native cache reload")
+        } catch (_: NoSuchMethodException) {
+            refreshWithLegacyEntryPoint(context)
+        } catch (error: Throwable) {
+            writeLog(Log.ERROR, "Failed to refresh launcher icons", error)
+        }
+    }
+
+    private fun refreshWithLegacyEntryPoint(context: Context) {
+        try {
+            val appStateClass = context.classLoader.loadClass("com.android.launcher3.LauncherAppState")
+            val appState = appStateClass.getMethod("getInstance", Context::class.java)
+                .invoke(null, context)
             val refresh = appStateClass.getDeclaredMethod("refreshAndReloadLauncher")
             refresh.isAccessible = true
             refresh.invoke(appState)
-            writeLog(Log.INFO, "Launcher icons refreshed")
+            writeLog(Log.INFO, "Launcher icons refreshed through legacy entry point")
         } catch (_: NoSuchMethodException) {
             refreshWithModelFallback(context)
         } catch (error: Throwable) {
